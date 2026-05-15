@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PulseDeck</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+/* DESIGN TOKENS */
+:root {
+  --bg:#FAFAF8; --surface:#FFFFFF; --surface-2:#F4F4F2;
+  --border:rgba(0,0,0,0.07); --border-md:rgba(0,0,0,0.11);
+  --text:#141414; --text-2:#6B6B68; --text-3:#A8A8A4;
+  --accent:#141414; --accent-fg:#FFFFFF;
+  --ok:#346538; --ok-bg:#EDF3EC;
+  --warn:#956400; --warn-bg:#FBF3DB;
+  --danger:#9F2F2D; --danger-bg:#FDEBEC;
+  --info:#1F6C9F; --info-bg:#E1F3FE;
+  --radius-sm:5px; --radius:10px; --radius-lg:14px; --radius-pill:999px;
+  --shadow-sm:0 1px 3px rgba(0,0,0,0.04); --shadow:0 2px 8px rgba(0,0,0,0.05);
+  --ease-out:cubic-bezier(0.16,1,0.3,1); --ease-in:cubic-bezier(0.4,0,1,1);
+  --dur-fast:150ms; --dur-mid:220ms; --dur-slow:380ms;
+  --font-sans:'Geist','Helvetica Neue',sans-serif;
+  --font-serif:'Instrument Serif',Georgia,serif;
+  --font-mono:'Geist Mono','SF Mono',monospace;
+  --sidebar-w:220px; --player-h:72px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;}
+body{font-family:var(--font-sans);font-size:14px;line-height:1.55;color:var(--text);background:var(--bg);overflow:hidden;-webkit-font-smoothing:antialiased;}
+a{color:inherit;text-decoration:none;}
+button{font-family:inherit;cursor:pointer;border:none;background:none;}
+input,select,textarea{font-family:inherit;font-size:inherit;color:inherit;}
+img{display:block;}
+ul,ol{list-style:none;}
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border-md);border-radius:4px;}
+
+/* LAYOUT */
+#app{display:grid;grid-template-columns:var(--sidebar-w) 1fr;grid-template-rows:1fr var(--player-h);height:100vh;height:100dvh;}
+
+/* SIDEBAR */
+#sidebar{grid-row:1/2;grid-column:1/2;display:flex;flex-direction:column;border-right:1px solid var(--border);background:var(--bg);overflow:hidden;}
+#sidebar-brand{padding:20px 18px 16px;border-bottom:1px solid var(--border);flex-shrink:0;}
+#sidebar-brand .brand-name{font-family:var(--font-serif);font-size:18px;letter-spacing:-0.02em;color:var(--text);line-height:1;}
+#sidebar-brand .brand-sub{font-size:11px;color:var(--text-3);font-family:var(--font-mono);margin-top:2px;letter-spacing:0.04em;text-transform:uppercase;}
+#sidebar-nav{padding:10px 10px;flex-shrink:0;}
+.nav-item{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:var(--radius-sm);font-size:13.5px;font-weight:400;color:var(--text-2);cursor:pointer;transition:background var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out);user-select:none;}
+.nav-item:hover{background:var(--surface-2);color:var(--text);}
+.nav-item.active{background:var(--surface-2);color:var(--text);font-weight:500;}
+.nav-icon{width:16px;height:16px;opacity:0.6;flex-shrink:0;display:flex;align-items:center;justify-content:center;}
+.nav-item.active .nav-icon{opacity:1;}
+#sidebar-playlists{flex:1;overflow-y:auto;padding:0 10px 10px;}
+.sidebar-section-label{font-size:10.5px;font-weight:500;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-3);padding:8px 10px 4px;font-family:var(--font-mono);}
+.sidebar-pl-item{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:var(--radius-sm);font-size:13px;color:var(--text-2);cursor:pointer;transition:background var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.sidebar-pl-item:hover{background:var(--surface-2);color:var(--text);}
+.sidebar-pl-dot{width:6px;height:6px;border-radius:50%;background:var(--border-md);flex-shrink:0;}
+#sidebar-bottom{border-top:1px solid var(--border);padding:10px;flex-shrink:0;}
+.sidebar-status{font-size:11px;color:var(--text-3);font-family:var(--font-mono);padding:4px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+/* MAIN */
+#main-content{grid-row:1/2;grid-column:2/3;overflow-y:auto;background:var(--bg);}
+.page{display:none;padding:28px 32px 40px;min-height:100%;}
+.page.active{display:block;}
+
+/* PAGE HEADER */
+.page-header{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:12px;}
+.page-title{font-family:var(--font-serif);font-size:26px;letter-spacing:-0.025em;line-height:1.1;color:var(--text);}
+.page-subtitle{font-size:13px;color:var(--text-2);margin-top:2px;}
+
+/* TOOLBAR */
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+
+/* BUTTONS */
+.action-btn{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:var(--radius-sm);font-size:13px;font-weight:500;border:1px solid var(--border-md);background:var(--surface);color:var(--text);transition:background var(--dur-fast) var(--ease-out),transform var(--dur-fast) var(--ease-out),border-color var(--dur-fast);white-space:nowrap;}
+.action-btn:hover{background:var(--surface-2);}
+.action-btn:active{transform:scale(0.98);}
+.action-btn.primary{background:var(--accent);color:var(--accent-fg);border-color:transparent;}
+.action-btn.primary:hover{background:#2a2a2a;}
+.small-btn{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:var(--radius-sm);font-size:12px;font-weight:400;border:1px solid var(--border);background:var(--surface);color:var(--text-2);transition:background var(--dur-fast) var(--ease-out),color var(--dur-fast);white-space:nowrap;}
+.small-btn:hover{background:var(--surface-2);color:var(--text);}
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:var(--radius-sm);font-size:12px;color:var(--text-2);background:transparent;transition:background var(--dur-fast) var(--ease-out),color var(--dur-fast);flex-shrink:0;}
+.icon-btn:hover{background:var(--surface-2);color:var(--text);}
+.icon-btn.liked{color:var(--danger);}
+
+/* INPUTS */
+.field{width:100%;padding:8px 11px;border-radius:var(--radius-sm);border:1px solid var(--border-md);background:var(--surface);color:var(--text);font-size:13px;outline:none;transition:border-color var(--dur-fast);}
+.field:focus{border-color:var(--text-2);}
+.field::placeholder{color:var(--text-3);}
+select.field{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23A8A8A4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:28px;}
+textarea.field{resize:vertical;min-height:90px;line-height:1.6;}
+.search-wrap{position:relative;flex:1;min-width:200px;}
+.search-wrap .field{padding-left:32px;}
+.search-icon{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text-3);font-size:13px;pointer-events:none;}
+
+/* CARDS */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;transition:box-shadow var(--dur-mid) var(--ease-out),border-color var(--dur-mid);}
+.card:hover{box-shadow:var(--shadow);border-color:var(--border-md);}
+.section-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:10px;flex-wrap:wrap;}
+.section-title h3{font-size:15px;font-weight:500;letter-spacing:-0.01em;}
+.section-title h2{font-family:var(--font-serif);font-size:21px;letter-spacing:-0.02em;}
+
+/* GRIDS */
+.grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
+.grid-auto{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;}
+
+/* TRACK ROW */
+.track-row{display:flex;align-items:center;gap:11px;padding:9px 10px;border-radius:var(--radius-sm);transition:background var(--dur-fast) var(--ease-out);cursor:default;}
+.track-row:hover{background:var(--surface-2);}
+.track-row.playing{background:var(--surface-2);}
+.art{width:36px;height:36px;border-radius:4px;object-fit:cover;background:var(--surface-2);flex-shrink:0;}
+.art-lg{width:52px;height:52px;border-radius:6px;object-fit:cover;background:var(--surface-2);flex-shrink:0;}
+.track-meta{flex:1;min-width:0;}
+.track-meta .title-line{display:flex;align-items:center;gap:6px;}
+.track-meta .name{font-size:13.5px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text);}
+.track-meta .sub{font-size:12px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;}
+.track-meta .duration{font-size:11px;color:var(--text-3);font-family:var(--font-mono);flex-shrink:0;}
+.row-actions{display:flex;align-items:center;gap:2px;opacity:0;transition:opacity var(--dur-fast);flex-shrink:0;}
+.track-row:hover .row-actions{opacity:1;}
+
+/* MEDIA CARD */
+.media-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;cursor:pointer;transition:box-shadow var(--dur-mid) var(--ease-out),border-color var(--dur-mid),transform var(--dur-mid) var(--ease-out);}
+.media-card:hover{box-shadow:var(--shadow);border-color:var(--border-md);transform:translateY(-1px);}
+.media-card-art{width:100%;aspect-ratio:1;object-fit:cover;background:var(--surface-2);display:block;}
+.media-card-body{padding:11px 13px 13px;}
+.media-card-name{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text);}
+.media-card-sub{font-size:11.5px;color:var(--text-2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+/* TAGS */
+.tag{display:inline-flex;align-items:center;padding:2px 8px;border-radius:var(--radius-pill);font-size:10.5px;font-weight:500;letter-spacing:0.05em;text-transform:uppercase;font-family:var(--font-mono);white-space:nowrap;}
+.tag-ok{background:var(--ok-bg);color:var(--ok);}
+.tag-warn{background:var(--warn-bg);color:var(--warn);}
+.tag-danger{background:var(--danger-bg);color:var(--danger);}
+.tag-info{background:var(--info-bg);color:var(--info);}
+.tag-neutral{background:var(--surface-2);color:var(--text-2);}
+
+/* MISC */
+.list{display:flex;flex-direction:column;}
+.divider{height:1px;background:var(--border);margin:12px 0;}
+.empty{text-align:center;padding:40px 20px;color:var(--text-3);font-size:13px;}
+.muted{color:var(--text-2);}
+.tiny{font-size:11.5px;}
+.mono{font-family:var(--font-mono);}
+.spacer{height:14px;} .spacer-sm{height:8px;} .spacer-lg{height:24px;}
+
+/* STAT CARD */
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px;}
+.stat-label{font-size:11px;font-weight:500;letter-spacing:0.06em;text-transform:uppercase;color:var(--text-3);font-family:var(--font-mono);}
+.stat-value{font-family:var(--font-serif);font-size:28px;letter-spacing:-0.03em;line-height:1.1;margin-top:6px;color:var(--text);}
+.stat-sub{font-size:12px;color:var(--text-2);margin-top:4px;}
+
+/* PLAYER BAR */
+#player-bar{grid-column:1/3;grid-row:2/3;display:flex;align-items:center;border-top:1px solid var(--border);background:var(--bg);height:var(--player-h);padding:0 20px;z-index:100;}
+#player-track-info{display:flex;align-items:center;gap:11px;width:var(--sidebar-w);min-width:0;flex-shrink:0;}
+#player-art{width:40px;height:40px;border-radius:5px;object-fit:cover;background:var(--surface-2);flex-shrink:0;}
+#player-track-text{min-width:0;}
+#player-title{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text);}
+#player-artist{font-size:11.5px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#player-center{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;padding:0 24px;}
+#player-controls{display:flex;align-items:center;gap:4px;}
+.ctrl-btn{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:var(--radius-sm);font-size:13px;color:var(--text-2);background:transparent;transition:background var(--dur-fast) var(--ease-out),color var(--dur-fast),transform var(--dur-fast);flex-shrink:0;}
+.ctrl-btn:hover{background:var(--surface-2);color:var(--text);}
+.ctrl-btn:active{transform:scale(0.93);}
+.ctrl-btn.play-btn{width:34px;height:34px;background:var(--accent);color:var(--accent-fg);border-radius:var(--radius-sm);font-size:14px;}
+.ctrl-btn.play-btn:hover{background:#2a2a2a;}
+.ctrl-btn.active-ctrl{color:var(--text);}
+#player-progress-wrap{display:flex;align-items:center;gap:8px;width:100%;max-width:420px;}
+.time-label{font-size:10.5px;font-family:var(--font-mono);color:var(--text-3);white-space:nowrap;width:34px;flex-shrink:0;}
+.time-label:last-child{text-align:right;}
+#progress-bar-wrap{flex:1;position:relative;height:3px;background:var(--border-md);border-radius:2px;cursor:pointer;}
+#progress-bar-fill{height:100%;background:var(--text);border-radius:2px;width:0%;pointer-events:none;}
+#player-right{display:flex;align-items:center;gap:6px;justify-content:flex-end;width:200px;flex-shrink:0;}
+#volume-wrap{display:flex;align-items:center;gap:6px;}
+#volume-slider{width:72px;height:3px;appearance:none;background:var(--border-md);border-radius:2px;outline:none;cursor:pointer;}
+#volume-slider::-webkit-slider-thumb{appearance:none;width:10px;height:10px;border-radius:50%;background:var(--text);cursor:pointer;}
+input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;}
+input[type=range]::-webkit-slider-runnable-track{background:var(--border-md);height:3px;border-radius:2px;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:var(--text);margin-top:-4.5px;cursor:pointer;}
+
+/* MODAL */
+#modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.25);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:1000;opacity:0;pointer-events:none;transition:opacity var(--dur-mid) var(--ease-out);}
+#modal-backdrop.show{opacity:1;pointer-events:auto;}
+#modal-box{background:var(--surface);border:1px solid var(--border-md);border-radius:var(--radius-lg);padding:24px;width:min(560px,calc(100vw - 40px));max-height:calc(100vh - 80px);overflow-y:auto;box-shadow:0 8px 40px rgba(0,0,0,0.1);transform:translateY(8px);transition:transform var(--dur-mid) var(--ease-out);}
+#modal-backdrop.show #modal-box{transform:translateY(0);}
+
+/* TOAST */
+#toast-wrap{position:fixed;bottom:calc(var(--player-h) + 14px);right:16px;z-index:2000;display:flex;flex-direction:column;gap:6px;pointer-events:none;}
+.toast{background:var(--surface);border:1px solid var(--border-md);border-radius:var(--radius-sm);padding:9px 14px;font-size:12.5px;color:var(--text);box-shadow:var(--shadow);pointer-events:auto;animation:toastIn var(--dur-slow) var(--ease-out) both;max-width:280px;}
+@keyframes toastIn{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+
+/* HOME */
+.home-hero{margin-bottom:28px;}
+.home-hero-greeting{font-family:var(--font-serif);font-size:32px;letter-spacing:-0.03em;line-height:1.1;color:var(--text);}
+.home-hero-sub{font-size:13px;color:var(--text-2);margin-top:5px;}
+.now-playing-banner{display:flex;align-items:center;gap:14px;padding:16px 18px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:24px;cursor:pointer;transition:box-shadow var(--dur-mid) var(--ease-out),border-color var(--dur-mid);}
+.now-playing-banner:hover{box-shadow:var(--shadow);border-color:var(--border-md);}
+.now-playing-art{width:48px;height:48px;border-radius:5px;object-fit:cover;background:var(--surface-2);flex-shrink:0;}
+.now-playing-meta{flex:1;min-width:0;}
+.now-playing-label{font-size:10.5px;font-family:var(--font-mono);letter-spacing:0.07em;text-transform:uppercase;color:var(--text-3);margin-bottom:3px;}
+.now-playing-title{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.now-playing-artist{font-size:12px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+/* SEARCH */
+.source-tabs{display:flex;gap:0;border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden;background:var(--surface-2);flex-shrink:0;}
+.source-tab{padding:6px 13px;font-size:12.5px;font-weight:400;color:var(--text-2);background:transparent;border:none;cursor:pointer;transition:background var(--dur-fast),color var(--dur-fast);white-space:nowrap;}
+.source-tab:hover{color:var(--text);}
+.source-tab.active{background:var(--surface);color:var(--text);font-weight:500;box-shadow:var(--shadow-sm);}
+.result-section{margin-bottom:24px;}
+.result-section-label{font-size:10.5px;font-family:var(--font-mono);letter-spacing:0.07em;text-transform:uppercase;color:var(--text-3);margin-bottom:8px;}
+
+/* LIBRARY */
+.lib-tabs{display:flex;gap:0;border-bottom:1px solid var(--border);margin-bottom:20px;}
+.lib-tab{padding:8px 16px;font-size:13px;color:var(--text-2);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;transition:color var(--dur-fast),border-color var(--dur-fast);white-space:nowrap;}
+.lib-tab:hover{color:var(--text);}
+.lib-tab.active{color:var(--text);border-bottom-color:var(--text);font-weight:500;}
+
+/* SETTINGS */
+.settings-group{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:20px;}
+.settings-group-header{padding:14px 18px 12px;border-bottom:1px solid var(--border);font-size:12px;font-weight:500;letter-spacing:0.06em;text-transform:uppercase;color:var(--text-3);font-family:var(--font-mono);}
+.settings-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 18px;border-bottom:1px solid var(--border);flex-wrap:wrap;}
+.settings-row:last-child{border-bottom:none;}
+.settings-row-label{font-size:13.5px;color:var(--text);}
+.settings-row-sub{font-size:12px;color:var(--text-2);margin-top:2px;}
+.settings-row-control{display:flex;align-items:center;gap:8px;flex-shrink:0;}
+
+/* TOGGLE */
+.toggle{position:relative;width:34px;height:19px;}
+.toggle input{opacity:0;width:0;height:0;position:absolute;}
+.toggle-track{position:absolute;inset:0;background:var(--border-md);border-radius:var(--radius-pill);cursor:pointer;transition:background var(--dur-fast);}
+.toggle input:checked + .toggle-track{background:var(--text);}
+.toggle-thumb{position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:var(--surface);box-shadow:var(--shadow-sm);transition:transform var(--dur-fast) var(--ease-out);pointer-events:none;}
+.toggle input:checked ~ .toggle-thumb{transform:translateX(15px);}
+
+/* EQ BARS */
+.eq-bars{display:flex;align-items:flex-end;gap:2px;height:18px;}
+.eq-bar{width:3px;background:var(--text-2);border-radius:2px;}
+@keyframes eqPulse{0%,100%{transform:scaleY(0.3);}50%{transform:scaleY(1);}}
+.playing-indicator .eq-bar{animation:eqPulse 0.8s ease-in-out infinite;transform-origin:bottom;}
+.playing-indicator .eq-bar:nth-child(2){animation-delay:0.15s;}
+.playing-indicator .eq-bar:nth-child(3){animation-delay:0.3s;}
+
+/* AOTY SCORE */
+.aoty-score{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:4px;font-size:11px;font-weight:600;font-family:var(--font-mono);background:var(--surface-2);color:var(--text-2);flex-shrink:0;}
+.aoty-score.high{background:var(--ok-bg);color:var(--ok);}
+.aoty-score.mid{background:var(--warn-bg);color:var(--warn);}
+.aoty-score.low{background:var(--danger-bg);color:var(--danger);}
+
+/* QUEUE / DL / HISTORY */
+.queue-row{display:flex;align-items:center;gap:11px;padding:8px 10px;border-radius:var(--radius-sm);transition:background var(--dur-fast);}
+.queue-row:hover{background:var(--surface-2);}
+.queue-row.active{background:var(--surface-2);}
+.queue-row.active .name{font-weight:500;}
+.dl-row{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:var(--radius-sm);background:var(--surface);border:1px solid var(--border);margin-bottom:8px;}
+.dl-info{flex:1;min-width:0;}
+.dl-name{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.dl-status{font-size:11px;color:var(--text-2);margin-top:2px;font-family:var(--font-mono);}
+.dl-progress-track{height:2px;background:var(--border-md);border-radius:1px;margin-top:6px;overflow:hidden;}
+.dl-progress-fill{height:100%;background:var(--text);border-radius:1px;transition:width 0.3s linear;}
+.history-row{display:flex;align-items:center;gap:11px;padding:8px 10px;border-radius:var(--radius-sm);transition:background var(--dur-fast);}
+.history-row:hover{background:var(--surface-2);}
+.history-time{font-size:11px;font-family:var(--font-mono);color:var(--text-3);white-space:nowrap;flex-shrink:0;}
+.reorder-handle{cursor:grab;color:var(--text-3);font-size:13px;padding:0 2px;}
+.reorder-handle:active{cursor:grabbing;}
+#lyrics-box{font-size:14px;line-height:2;color:var(--text-2);white-space:pre-wrap;font-family:var(--font-serif);font-style:italic;}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0.01ms !important;transition-duration:0.01ms !important;}}
+@media (max-width:768px){
+  :root{--sidebar-w:0px;}
+  #sidebar{display:none;}
+  #app{grid-template-columns:1fr;}
+  .grid-3,.grid-4{grid-template-columns:repeat(2,1fr);}
+  .grid-2{grid-template-columns:1fr;}
+  .page{padding:18px 16px 32px;}
+  #player-right{display:none;}
+  #player-track-info{width:auto;flex:1;}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- SIDEBAR -->
+<aside id="sidebar">
+  <div id="sidebar-brand">
+    <div class="brand-name">PulseDeck</div>
+    <div class="brand-sub">Music Player</div>
+  </div>
+  <nav id="sidebar-nav">
+    <div class="nav-item active" data-page="home">
+      <span class="nav-icon"><svg width="15" height="15" viewBox="0 0 15 15" fill="none"><path d="M7.5 1L1 6v8h4.5v-5h4V14H14V6L7.5 1Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg></span>Home
+    </div>
+    <div class="nav-item" data-page="search">
+      <span class="nav-icon"><svg width="15" height="15" viewBox="0 0 15 15" fill="none"><circle cx="6.5" cy="6.5" r="4.5" stroke="currentColor" stroke-width="1.3"/><path d="M10 10l3.5 3.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span>Search
+    </div>
+    <div class="nav-item" data-page="library">
+      <span class="nav-icon"><svg width="15" height="15" viewBox="0 0 15 15" fill="none"><rect x="1" y="3" width="4" height="9" rx="1" stroke="currentColor" stroke-width="1.3"/><rect x="6" y="1" width="4" height="11" rx="1" stroke="currentColor" stroke-width="1.3"/><rect x="11" y="5" width="3" height="7" rx="1" stroke="currentColor" stroke-width="1.3"/></svg></span>Library
+    </div>
+    <div class="nav-item" data-page="lyrics">
+      <span class="nav-icon"><svg width="15" height="15" viewBox="0 0 15 15" fill="none"><path d="M2 3h11M2 6h8M2 9h9M2 12h6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span>Lyrics
+    </div>
+    <div class="nav-item" data-page="stats">
+      <span class="nav-icon"><svg width="15" height="15" viewBox="0 0 15 15" fill="none"><path d="M1 13l4-5 3 3 3-7 3 9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Stats
+    </div>
+    <div class="nav-item" data-page="downloads">
+      <span class="nav-icon"><svg width="15" height="15" viewBox="0 0 15 15" fill="none"><path d="M7.5 1v9M4 7l3.5 4L11 7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M1 13h13" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span>Downloads
+    </div>
+    <div class="nav-item" data-page="settings">
+      <span class="nav-icon"><svg width="15" height="15" viewBox="0 0 15 15" fill="none"><circle cx="7.5" cy="7.5" r="2" stroke="currentColor" stroke-width="1.3"/><path d="M7.5 1v2M7.5 12v2M1 7.5h2M12 7.5h2M2.9 2.9l1.4 1.4M10.7 10.7l1.4 1.4M2.9 12.1l1.4-1.4M10.7 4.3l1.4-1.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span>Settings
+    </div>
+  </nav>
+  <div id="sidebar-playlists">
+    <div class="sidebar-section-label">Playlists</div>
+    <div id="sidebar-pl-list"></div>
+  </div>
+  <div id="sidebar-bottom">
+    <div class="sidebar-status" id="status-bar">Ready</div>
+  </div>
+</aside>
+
+<!-- MAIN CONTENT -->
+<main id="main-content">
+
+  <!-- HOME -->
+  <section id="page-home" class="page active">
+    <div class="home-hero">
+      <div class="home-hero-greeting" id="home-greeting">Good morning</div>
+      <div class="home-hero-sub">What do you want to hear?</div>
+    </div>
+    <div id="now-playing-section"></div>
+    <div class="section-title">
+      <h3>Recently Played</h3>
+      <button class="small-btn" id="clearHistoryBtn">Clear history</button>
+    </div>
+    <div id="home-recent" class="list"></div>
+    <div class="spacer-lg"></div>
+    <div class="section-title">
+      <h3>Liked Songs</h3>
+      <button class="small-btn" data-page="library">View all</button>
+    </div>
+    <div id="home-liked" class="list"></div>
+    <div class="spacer-lg"></div>
+    <div class="section-title">
+      <h3>AOTY Highlights</h3>
+      <button class="small-btn" id="fetchAOTYBtn">Fetch data</button>
+    </div>
+    <div id="home-aoty" class="grid-auto"></div>
+  </section>
+
+  <!-- SEARCH -->
+  <section id="page-search" class="page">
+    <div class="page-header"><div class="page-title">Search</div></div>
+    <div class="toolbar" style="margin-bottom:16px;flex-wrap:wrap;gap:8px;">
+      <div class="search-wrap">
+        <span class="search-icon"><svg width="13" height="13" viewBox="0 0 13 13" fill="none"><circle cx="5.5" cy="5.5" r="4" stroke="currentColor" stroke-width="1.3"/><path d="M9 9l2.5 2.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span>
+        <input class="field" id="searchInput" type="text" placeholder="Search tracks, artists, albums…" autocomplete="off" />
+      </div>
+      <div class="source-tabs" id="sourceTabs">
+        <button class="source-tab active" data-source="soundcloud">SoundCloud</button>
+        <button class="source-tab" data-source="tidal">Tidal</button>
+        <button class="source-tab" data-source="local">Local</button>
+      </div>
+      <button class="action-btn primary" id="searchBtn">Search</button>
+      <button class="small-btn" id="localFileBtn">Import file</button>
+      <input type="file" id="localFileInput" accept="audio/*" multiple style="display:none" />
+    </div>
+    <div id="search-results"></div>
+  </section>
+
+  <!-- LIBRARY -->
+  <section id="page-library" class="page">
+    <div class="page-header">
+      <div class="page-title">Library</div>
+      <div class="toolbar">
+        <button class="action-btn primary" id="createPlaylistBtn">New playlist</button>
+        <button class="small-btn" id="importDataBtn">Import data</button>
+        <button class="small-btn" id="exportDataBtn">Export data</button>
+      </div>
+    </div>
+    <div class="lib-tabs">
+      <div class="lib-tab active" data-lib="liked">Liked Songs</div>
+      <div class="lib-tab" data-lib="playlists">Playlists</div>
+      <div class="lib-tab" data-lib="albums">Albums</div>
+      <div class="lib-tab" data-lib="artists">Artists</div>
+    </div>
+    <div id="library-content"></div>
+  </section>
+
+  <!-- LYRICS -->
+  <section id="page-lyrics" class="page">
+    <div class="page-header">
+      <div class="page-title">Lyrics</div>
+      <div class="toolbar">
+        <button class="action-btn" id="fetchLyricsBtn">Fetch lyrics</button>
+        <span class="tag tag-neutral mono" id="lyrics-status">—</span>
+      </div>
+    </div>
+    <div id="lyrics-track-info" style="margin-bottom:20px;"></div>
+    <pre id="lyrics-box">Select a track and press Fetch lyrics.</pre>
+  </section>
+
+  <!-- STATS -->
+  <section id="page-stats" class="page">
+    <div class="page-header"><div class="page-title">Stats</div></div>
+    <div class="grid-4" style="margin-bottom:24px;" id="stats-overview"></div>
+    <div class="grid-2" style="margin-bottom:24px;">
+      <div>
+        <div class="section-title"><h3>Top Tracks</h3></div>
+        <div id="stats-top-tracks" class="list"></div>
+      </div>
+      <div>
+        <div class="section-title"><h3>Top Artists</h3></div>
+        <div id="stats-top-artists" class="list"></div>
+      </div>
+    </div>
+    <div class="section-title"><h3>Play History</h3></div>
+    <div id="stats-history" class="list"></div>
+  </section>
+
+  <!-- DOWNLOADS -->
+  <section id="page-downloads" class="page">
+    <div class="page-header">
+      <div class="page-title">Downloads</div>
+      <button class="small-btn" id="clearDownloadsBtn">Clear completed</button>
+    </div>
+    <div id="downloads-list"></div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="page-settings" class="page">
+    <div class="page-header">
+      <div class="page-title">Settings</div>
+      <button class="action-btn primary" id="saveSettingsBtn">Save</button>
+    </div>
+    <div class="settings-group">
+      <div class="settings-group-header">Appearance</div>
+      <div class="settings-row">
+        <div><div class="settings-row-label">Theme</div></div>
+        <div class="settings-row-control">
+          <select class="field" id="themeSelect" style="width:140px;">
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+            <option value="auto">System</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="settings-group">
+      <div class="settings-group-header">Playback</div>
+      <div class="settings-row">
+        <div><div class="settings-row-label">Crossfade</div><div class="settings-row-sub">Seconds between tracks</div></div>
+        <div class="settings-row-control">
+          <input class="field" type="number" id="crossfadeInput" min="0" max="12" step="0.5" style="width:80px;" />
+          <span class="muted tiny">s</span>
+        </div>
+      </div>
+      <div class="settings-row">
+        <div><div class="settings-row-label">Playback speed</div></div>
+        <div class="settings-row-control">
+          <input class="field" type="number" id="settingsSpeed" min="0.5" max="2" step="0.05" style="width:80px;" />
+          <span class="muted tiny">x</span>
+        </div>
+      </div>
+      <div class="settings-row">
+        <div><div class="settings-row-label">EQ preset</div></div>
+        <div class="settings-row-control">
+          <select class="field" id="settingsEqPreset" style="width:140px;">
+            <option value="flat">Flat</option>
+            <option value="bass-boost">Bass boost</option>
+            <option value="treble-boost">Treble boost</option>
+            <option value="vocal">Vocal</option>
+            <option value="rock">Rock</option>
+            <option value="electronic">Electronic</option>
+            <option value="classical">Classical</option>
+            <option value="custom">Custom</option>
+          </select>
+        </div>
+      </div>
+      <div class="settings-row">
+        <div><div class="settings-row-label">EQ bands</div><div class="settings-row-sub">Custom EQ gains (dB)</div></div>
+        <div class="settings-row-control" id="eq-bands-row" style="gap:5px;flex-wrap:wrap;max-width:340px;"></div>
+      </div>
+    </div>
+    <div class="settings-group">
+      <div class="settings-group-header">SoundCloud API</div>
+      <div class="settings-row">
+        <div><div class="settings-row-label">Client ID</div></div>
+        <div class="settings-row-control" style="flex:1;max-width:320px;">
+          <input class="field" type="text" id="scClientId" placeholder="Your SoundCloud client ID" />
+        </div>
+      </div>
+    </div>
+    <div class="settings-group">
+      <div class="settings-group-header">Tidal API</div>
+      <div class="settings-row">
+        <div><div class="settings-row-label">Client ID</div></div>
+        <div class="settings-row-control" style="flex:1;max-width:320px;">
+          <input class="field" type="text" id="tidalClientId" placeholder="Tidal client ID" />
+        </div>
+      </div>
+      <div class="settings-row">
+        <div><div class="settings-row-label">Client secret</div></div>
+        <div class="settings-row-control" style="flex:1;max-width:320px;">
+          <input class="field" type="password" id="tidalClientSecret" placeholder="Tidal client secret" />
+        </div>
+      </div>
+      <div class="settings-row">
+        <div><div class="settings-row-label">Redirect URI</div></div>
+        <div class="settings-row-control" style="flex:1;max-width:320px;">
+          <input class="field" type="text" id="tidalRedirect" placeholder="https://yourapp.com/callback" />
+        </div>
+      </div>
+      <div class="settings-row">
+        <div><div class="settings-row-label">Tidal login</div></div>
+        <div class="settings-row-control">
+          <button class="action-btn" id="tidalLoginBtn">Authorize with Tidal</button>
+        </div>
+      </div>
+    </div>
+    <div class="settings-group">
+      <div class="settings-group-header">Data</div>
+      <div class="settings-row">
+        <div><div class="settings-row-label">Export data</div><div class="settings-row-sub">Save your library, playlists and history</div></div>
+        <div class="settings-row-control"><button class="action-btn" id="exportDataBtn2">Export .json</button></div>
+      </div>
+      <div class="settings-row">
+        <div><div class="settings-row-label">Import data</div><div class="settings-row-sub">Restore from a previously exported file</div></div>
+        <div class="settings-row-control"><button class="action-btn" id="importDataBtn2">Import .json</button></div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- PLAYER BAR -->
+<div id="player-bar">
+  <div id="player-track-info">
+    <img id="player-art" src="" alt="artwork" />
+    <div id="player-track-text">
+      <div id="player-title">—</div>
+      <div id="player-artist">No track playing</div>
+    </div>
+  </div>
+  <div id="player-center">
+    <div id="player-controls">
+      <button class="ctrl-btn" id="shuffleBtn" title="Shuffle">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M1 4h3l2 2-2 2H1M13 4h-3l-2 2 2 2h3M10 2l3 2-3 2M10 8l3 2-3 2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="ctrl-btn" id="prevBtn" title="Previous">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M10 2L4 7l6 5V2ZM2 2v10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="ctrl-btn play-btn" id="playPauseBtn" title="Play/Pause">
+        <svg id="playIcon" width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M4 2l8 5-8 5V2Z" fill="currentColor"/></svg>
+        <svg id="pauseIcon" width="14" height="14" viewBox="0 0 14 14" fill="none" style="display:none"><rect x="3" y="2" width="3" height="10" rx="1" fill="currentColor"/><rect x="8" y="2" width="3" height="10" rx="1" fill="currentColor"/></svg>
+      </button>
+      <button class="ctrl-btn" id="nextBtn" title="Next">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M4 2l6 5-6 5V2ZM12 2v10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="ctrl-btn" id="repeatBtn" title="Repeat">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 4h10M10 2l2 2-2 2M12 10H2M4 8l-2 2 2 2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <div id="player-progress-wrap">
+      <span class="time-label" id="current-time">0:00</span>
+      <div id="progress-bar-wrap">
+        <div id="progress-bar-fill"></div>
+      </div>
+      <span class="time-label" id="total-time">0:00</span>
+    </div>
+  </div>
+  <div id="player-right">
+    <button class="ctrl-btn" id="likeBtn" title="Like">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path id="like-path" d="M7 12S1 8 1 4.5A3 3 0 0 1 7 3.3 3 3 0 0 1 13 4.5C13 8 7 12 7 12Z" stroke="currentColor" stroke-width="1.3" fill="none"/></svg>
+    </button>
+    <button class="ctrl-btn" id="shareBtn" title="Share">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="11" cy="2.5" r="1.5" stroke="currentColor" stroke-width="1.2"/><circle cx="3" cy="7" r="1.5" stroke="currentColor" stroke-width="1.2"/><circle cx="11" cy="11.5" r="1.5" stroke="currentColor" stroke-width="1.2"/><path d="M4.4 6.2l5.2-2.8M4.4 7.8l5.2 2.8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+    </button>
+    <button class="ctrl-btn" id="queueBtn" title="Queue">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M1 3h12M1 7h8M1 11h5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+    </button>
+    <div id="volume-wrap">
+      <button class="ctrl-btn" id="muteBtn" title="Mute">
+        <svg id="vol-icon" width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 5H5L9 2v10L5 9H2V5Z" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M11 5c.8.6 1 1.5 1 2s-.2 1.4-1 2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+      </button>
+      <input type="range" id="volume-slider" min="0" max="1" step="0.01" value="1" />
+    </div>
+  </div>
+</div>
+
+</div><!-- #app -->
+
+<div id="modal-backdrop"><div id="modal-box"></div></div>
+<div id="toast-wrap"></div>
+
+<!-- SLICE 2: JS coming in next commit -->
+<script>console.log('PulseDeck slice 1 loaded — JS in next commit');</script>
+</body>
+</html>
